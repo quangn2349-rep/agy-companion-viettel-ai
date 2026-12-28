@@ -41,7 +41,8 @@ impl InstallChannel {
         match self {
             Self::Npx => &[Self::Npx],
             Self::Uvx => &[Self::Uvx],
-            Self::Direct | Self::Local => &[Self::Npx, Self::Uvx],
+            Self::Direct => &[Self::Npx, Self::Uvx],
+            Self::Local => &[],
         }
     }
 
@@ -51,8 +52,9 @@ impl InstallChannel {
 
     pub const fn fallback_command(self) -> &'static str {
         match self {
-            Self::Npx | Self::Direct | Self::Local => "npx -y agy-companion@latest install",
+            Self::Npx | Self::Direct => "npx -y agy-companion@latest install",
             Self::Uvx => "uvx --refresh agy-companion install",
+            Self::Local => ".\\scripts\\sync-upstream.ps1",
         }
     }
 }
@@ -747,13 +749,13 @@ mod tests {
         );
         assert_eq!(
             InstallChannel::Local.preferred_upgrade_runners(),
-            &[InstallChannel::Npx, InstallChannel::Uvx]
+            &[] as &[InstallChannel]
         );
 
         assert!(InstallChannel::Npx.supports_one_click());
         assert!(InstallChannel::Uvx.supports_one_click());
         assert!(InstallChannel::Direct.supports_one_click());
-        assert!(InstallChannel::Local.supports_one_click());
+        assert!(!InstallChannel::Local.supports_one_click());
 
         assert_eq!(
             InstallChannel::Npx.fallback_command(),
@@ -769,7 +771,7 @@ mod tests {
         );
         assert_eq!(
             InstallChannel::Local.fallback_command(),
-            "npx -y agy-companion@latest install"
+            ".\\scripts\\sync-upstream.ps1"
         );
 
         assert_eq!(

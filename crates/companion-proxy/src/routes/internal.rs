@@ -224,5 +224,34 @@ pub(super) async fn list_models_handler(
         }
     }
 
+    if !active.viettel_ai_enabled_models.is_empty()
+        && active
+            .viettel_ai_client
+            .as_ref()
+            .is_some_and(|c| c.is_authenticated())
+    {
+        let mut seen: HashSet<String> = catalog.models.iter().map(|m| m.name.clone()).collect();
+        for raw_id in &active.viettel_ai_enabled_models {
+            let trimmed = raw_id.trim();
+            if companion_core::validate_viettel_ai_model_id(trimmed).is_err() {
+                continue;
+            }
+            let slug = companion_core::viettel_ai_to_proxy_slug(trimmed);
+            let name = format!("models/{slug}");
+            if !seen.insert(name.clone()) {
+                continue;
+            }
+            catalog.models.push(GeminiModelInfo {
+                name,
+                display_name: Some(companion_core::viettel_ai_display_name(trimmed)),
+                description: None,
+                input_token_limit: Some(companion_core::FALLBACK_VIETTEL_AI_CONTEXT_WINDOW),
+                output_token_limit: Some(companion_core::FALLBACK_VIETTEL_AI_MAX_OUTPUT_TOKENS),
+                supported_generation_methods: vec!["generateContent".to_string()],
+                thinking: Some(false),
+            });
+        }
+    }
+
     Json(catalog).into_response()
 }

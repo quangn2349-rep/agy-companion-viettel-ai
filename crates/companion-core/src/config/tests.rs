@@ -182,6 +182,7 @@ fn save_secure_writes_atomic_0600_and_round_trips_nested_json() {
         },
         providers: ProvidersConfig {
             opencode_go: Default::default(),
+            viettel_ai: Default::default(),
             gemini: GeminiConfig {
                 default_model: "gemini-4-neon".to_string(),
                 ..Default::default()
@@ -336,6 +337,7 @@ fn apply_patch_is_transactional_trims_host_and_rolls_back_on_error() {
         }),
         providers: Some(ProvidersConfigPatch {
             opencode_go: None,
+            viettel_ai: None,
             gemini: Some(GeminiConfigPatch {
                 base_url: Some("  https://generativelanguage.googleapis.com/v1beta  ".to_string()),
                 default_model: Some("  gemini-5-pro  ".to_string()),
@@ -372,6 +374,7 @@ fn apply_patch_is_transactional_trims_host_and_rolls_back_on_error() {
             cloudcode: None,
             providers: Some(ProvidersConfigPatch {
                 opencode_go: None,
+            viettel_ai: None,
                 gemini: Some(GeminiConfigPatch {
                     timeout_secs: Some(0),
                     ..Default::default()
@@ -1576,6 +1579,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
     cfg.apply_patch(ConfigPatch {
         providers: Some(ProvidersConfigPatch {
             opencode_go: None,
+            viettel_ai: None,
             gemini: Some(GeminiConfigPatch {
                 enabled_models: Some(vec![
                     "  gemini-4-argon  ".to_string(),
@@ -1603,6 +1607,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
     cfg.apply_patch(ConfigPatch {
         providers: Some(ProvidersConfigPatch {
             opencode_go: None,
+            viettel_ai: None,
             gemini: Some(GeminiConfigPatch {
                 enabled_models: Some(Vec::new()),
                 ..Default::default()
@@ -1625,6 +1630,7 @@ fn apply_patch_updates_enabled_models_and_launcher_auto_start_transactionally() 
         .apply_patch(ConfigPatch {
             providers: Some(ProvidersConfigPatch {
                 opencode_go: None,
+            viettel_ai: None,
                 gemini: Some(GeminiConfigPatch {
                     enabled_models: Some(vec!["gemini-2.5-pro".to_string()]),
                     ..Default::default()
@@ -1710,6 +1716,7 @@ fn codex_config_defaults_additive_v1_load_validation_and_transactional_patch() {
     cfg.apply_patch(ConfigPatch {
         providers: Some(ProvidersConfigPatch {
             opencode_go: None,
+            viettel_ai: None,
             gemini: None,
             codex: Some(CodexConfigPatch {
                 base_url: Some("  http://127.0.0.1:18080/codex  ".to_string()),
@@ -1741,6 +1748,7 @@ fn codex_config_defaults_additive_v1_load_validation_and_transactional_patch() {
         .apply_patch(ConfigPatch {
             providers: Some(ProvidersConfigPatch {
                 opencode_go: None,
+            viettel_ai: None,
                 gemini: Some(GeminiConfigPatch {
                     timeout_secs: Some(300),
                     ..Default::default()
@@ -1853,6 +1861,7 @@ fn ollama_config_defaults_additive_v1_load_validation_and_transactional_patch() 
     cfg.apply_patch(ConfigPatch {
         providers: Some(ProvidersConfigPatch {
             opencode_go: None,
+            viettel_ai: None,
             gemini: None,
             codex: None,
             ollama: Some(OllamaConfigPatch {
@@ -1884,6 +1893,7 @@ fn ollama_config_defaults_additive_v1_load_validation_and_transactional_patch() 
         .apply_patch(ConfigPatch {
             providers: Some(ProvidersConfigPatch {
                 opencode_go: None,
+            viettel_ai: None,
                 gemini: Some(GeminiConfigPatch {
                     timeout_secs: Some(300),
                     ..Default::default()

@@ -220,6 +220,11 @@ export function createSettingsHarness(env: FakeDomEnv) {
         onOpenExternalUrl: (url) => calls.push(`open:${url}`),
         tooltip,
       },
+      viettelAi: {
+        callTool: async () => ({ ok: false, error: "stub" }),
+        onOpenExternalUrl: (url) => calls.push(`open:${url}`),
+        tooltip,
+      },
       tooltip,
     });
     container.append(view.root as unknown as FakeElement);

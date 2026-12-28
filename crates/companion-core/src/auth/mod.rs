@@ -30,6 +30,7 @@ pub const AUTH_DIR_NAME: &str = "auth";
 pub const GEMINI_AUTH_FILENAME: &str = "gemini.json";
 pub const CODEX_AUTH_FILENAME: &str = "codex.json";
 pub const OLLAMA_AUTH_FILENAME: &str = "ollama.json";
+pub const VIETTEL_AI_AUTH_FILENAME: &str = "viettel-ai.json";
 pub const CODEX_REFRESH_LOCK_FILENAME: &str = ".codex-refresh.lock";
 const CODEX_MUTATION_LOCK_FILENAME: &str = ".codex-mutation.lock";
 const CODEX_MUTATION_LOCK_TIMEOUT: Duration = Duration::from_millis(150);
@@ -204,6 +205,11 @@ const OLLAMA_KEY_LABELS: ApiKeyLabels = ApiKeyLabels {
 const OPENCODE_GO_KEY_LABELS: ApiKeyLabels = ApiKeyLabels {
     field: "OpenCode Go API key",
     product: "OpenCode Go API key",
+};
+
+const VIETTEL_AI_KEY_LABELS: ApiKeyLabels = ApiKeyLabels {
+    field: "Viettel AI API key",
+    product: "Viettel AI API key",
 };
 
 fn parse_bearer_api_key(raw: &str, labels: ApiKeyLabels) -> Result<SecretString, CoreError> {
@@ -400,6 +406,18 @@ pub struct OpenCodeGoCredentials {
 }
 
 impl_bearer_api_key_credentials!(OpenCodeGoCredentials, OPENCODE_GO_KEY_LABELS);
+
+/// Stored Viettel AI Model Hub API key persisted in `<auth_dir>/viettel-ai.json`.
+///
+/// `Debug` is safe to derive because `SecretString` always formats as
+/// `"SecretString([REDACTED])"`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ViettelAiCredentials {
+    pub schema_version: u32,
+    pub api_key: SecretString,
+}
+
+impl_bearer_api_key_credentials!(ViettelAiCredentials, VIETTEL_AI_KEY_LABELS);
 
 const MAX_JWT_PAYLOAD_B64_BYTES: usize = 32 * 1024;
 
@@ -876,6 +894,20 @@ pub trait AuthStore: Send + Sync {
     fn clear_opencode_go(&self) -> Result<(), CoreError> {
         Ok(())
     }
+    fn load_viettel_ai(&self) -> Result<Option<ViettelAiCredentials>, CoreError> {
+        Ok(None)
+    }
+    fn viettel_ai_stamp(&self) -> Option<FileStamp> {
+        None
+    }
+    fn save_viettel_ai(&self, _creds: &ViettelAiCredentials) -> Result<(), CoreError> {
+        Err(CoreError::InvalidAuthCredentials {
+            reason: "this credential store does not support Viettel AI keys".to_string(),
+        })
+    }
+    fn clear_viettel_ai(&self) -> Result<(), CoreError> {
+        Ok(())
+    }
 }
 
 /// Filesystem-backed `AuthStore` persisting provider secrets under `<config_dir>/auth/`
@@ -917,11 +949,19 @@ impl FileAuthStore {
             .join(crate::opencode_go::OPENCODE_GO_AUTH_FILENAME)
     }
 
+    pub fn viettel_ai_path(&self) -> PathBuf {
+        self.auth_dir.join(VIETTEL_AI_AUTH_FILENAME)
+    }
+
     pub fn inspect_opencode_go_stamp(&self) -> FileStamp {
         inspect_auth_file_stamp(
             &self.auth_dir,
             crate::opencode_go::OPENCODE_GO_AUTH_FILENAME,
         )
+    }
+
+    pub fn inspect_viettel_ai_stamp(&self) -> FileStamp {
+        inspect_auth_file_stamp(&self.auth_dir, VIETTEL_AI_AUTH_FILENAME)
     }
 
     pub fn codex_refresh_lock_path(&self) -> PathBuf {
@@ -1272,6 +1312,57 @@ impl AuthStore for FileAuthStore {
             Err(source) => Err(CoreError::Io { path, source }),
         }
     }
+
+    fn viettel_ai_stamp(&self) -> Option<FileStamp> {
+        Some(self.inspect_viettel_ai_stamp())
+    }
+
+    fn load_viettel_ai(&self) -> Result<Option<ViettelAiCredentials>, CoreError> {
+        if fs_safe::inspect_existing_dir(&self.auth_dir)?.is_none() {
+            return Ok(None);
+        }
+        let path = self.viettel_ai_path();
+        let Some((raw, _meta)) = fs_safe::read_regular_file_utf8_bounded(
+            &path,
+            MAX_AUTH_FILE_BYTES,
+            SymlinkPolicy::Reject,
+        )?
+        else {
+            return Ok(None);
+        };
+        ViettelAiCredentials::from_json_str(&raw, &path)
+    }
+
+    fn save_viettel_ai(&self, creds: &ViettelAiCredentials) -> Result<(), CoreError> {
+        creds.validate()?;
+        fs_safe::inspect_existing_dir(&self.auth_dir)?;
+        let mut payload =
+            serde_json::to_string_pretty(creds).map_err(|err| CoreError::SerializeAuth {
+                reason: err.to_string(),
+            })?;
+        payload.push('\n');
+        fs_safe::write_atomic(
+            &self.viettel_ai_path(),
+            payload.as_bytes(),
+            AUTH_WRITE_OPTIONS,
+        )?;
+        Ok(())
+    }
+
+    fn clear_viettel_ai(&self) -> Result<(), CoreError> {
+        if fs_safe::inspect_existing_dir(&self.auth_dir)?.is_none() {
+            return Ok(());
+        }
+        let path = self.viettel_ai_path();
+        if fs_safe::inspect_regular_file_if_exists(&path, None)?.is_none() {
+            return Ok(());
+        }
+        match fs::remove_file(&path) {
+            Ok(()) => Ok(()),
+            Err(err) if err.kind() == ErrorKind::NotFound => Ok(()),
+            Err(source) => Err(CoreError::Io { path, source }),
+        }
+    }
 }
 
 /// In-memory `AuthStore` for fast hermetic unit tests.
@@ -1282,6 +1373,7 @@ pub struct MemoryAuthStore {
     ollama: RwLock<Option<OllamaCredentials>>,
     openrouter: RwLock<Option<OpenRouterCredentials>>,
     opencode_go: RwLock<Option<OpenCodeGoCredentials>>,
+    viettel_ai: RwLock<Option<ViettelAiCredentials>>,
 }
 
 impl MemoryAuthStore {
@@ -1296,6 +1388,7 @@ impl MemoryAuthStore {
             ollama: RwLock::new(None),
             openrouter: RwLock::new(None),
             opencode_go: RwLock::new(None),
+            viettel_ai: RwLock::new(None),
         }
     }
 
@@ -1306,6 +1399,7 @@ impl MemoryAuthStore {
             ollama: RwLock::new(None),
             openrouter: RwLock::new(None),
             opencode_go: RwLock::new(None),
+            viettel_ai: RwLock::new(None),
         }
     }
 
@@ -1316,6 +1410,7 @@ impl MemoryAuthStore {
             ollama: RwLock::new(Some(OllamaCredentials::new(api_key))),
             openrouter: RwLock::new(None),
             opencode_go: RwLock::new(None),
+            viettel_ai: RwLock::new(None),
         }
     }
 
@@ -1326,6 +1421,7 @@ impl MemoryAuthStore {
             ollama: RwLock::new(Some(creds)),
             openrouter: RwLock::new(None),
             opencode_go: RwLock::new(None),
+            viettel_ai: RwLock::new(None),
         }
     }
 
@@ -1336,6 +1432,7 @@ impl MemoryAuthStore {
             ollama: RwLock::new(None),
             openrouter: RwLock::new(Some(OpenRouterCredentials::new(api_key))),
             opencode_go: RwLock::new(None),
+            viettel_ai: RwLock::new(None),
         }
     }
 
@@ -1346,6 +1443,18 @@ impl MemoryAuthStore {
             ollama: RwLock::new(None),
             openrouter: RwLock::new(Some(creds)),
             opencode_go: RwLock::new(None),
+            viettel_ai: RwLock::new(None),
+        }
+    }
+
+    pub fn with_viettel_ai_key(api_key: SecretString) -> Self {
+        Self {
+            gemini: RwLock::new(None),
+            codex: RwLock::new(None),
+            ollama: RwLock::new(None),
+            openrouter: RwLock::new(None),
+            opencode_go: RwLock::new(None),
+            viettel_ai: RwLock::new(Some(ViettelAiCredentials::new(api_key))),
         }
     }
 }
@@ -1455,6 +1564,24 @@ impl AuthStore for MemoryAuthStore {
 
     fn clear_opencode_go(&self) -> Result<(), CoreError> {
         let mut guard = self.opencode_go.write().unwrap_or_else(|e| e.into_inner());
+        *guard = None;
+        Ok(())
+    }
+
+    fn load_viettel_ai(&self) -> Result<Option<ViettelAiCredentials>, CoreError> {
+        let guard = self.viettel_ai.read().unwrap_or_else(|e| e.into_inner());
+        Ok(guard.clone())
+    }
+
+    fn save_viettel_ai(&self, creds: &ViettelAiCredentials) -> Result<(), CoreError> {
+        creds.validate()?;
+        let mut guard = self.viettel_ai.write().unwrap_or_else(|e| e.into_inner());
+        *guard = Some(creds.clone());
+        Ok(())
+    }
+
+    fn clear_viettel_ai(&self) -> Result<(), CoreError> {
+        let mut guard = self.viettel_ai.write().unwrap_or_else(|e| e.into_inner());
         *guard = None;
         Ok(())
     }

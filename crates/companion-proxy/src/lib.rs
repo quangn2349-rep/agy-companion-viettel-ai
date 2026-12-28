@@ -39,7 +39,7 @@ use companion_providers::{
     CodexAuth, CodexAuthManager, CodexAuthOptions, CodexProvider, CodexQuotaPublisher,
     GeminiProvider, LocalOllamaCatalogCache, OllamaProvider, OpenCodeGoProvider,
     OpenCodeGoUsageCache, OpenRouterCatalogPriceObserver, OpenRouterProvider, ProviderAdapter,
-    ProviderError, UsageCostObserver,
+    ProviderError, UsageCostObserver, ViettelAiProvider,
 };
 use thiserror::Error;
 use tokio::net::TcpListener;
@@ -140,6 +140,11 @@ pub(crate) struct ActiveProvider {
     pub(crate) opencode_go_base_url: String,
     pub(crate) opencode_go_timeout_secs: u64,
     pub(crate) opencode_go_enabled_models: Vec<String>,
+    pub(crate) viettel_ai_provider: Option<Arc<dyn ProviderAdapter>>,
+    pub(crate) viettel_ai_client: Option<Arc<ViettelAiProvider>>,
+    pub(crate) viettel_ai_base_url: String,
+    pub(crate) viettel_ai_timeout_secs: u64,
+    pub(crate) viettel_ai_enabled_models: Vec<String>,
 }
 
 enum ProviderSource {
@@ -378,6 +383,11 @@ impl ProxyState {
                     opencode_go_base_url: String::new(),
                     opencode_go_timeout_secs: DEFAULT_TIMEOUT_SECS,
                     opencode_go_enabled_models: Vec::new(),
+                    viettel_ai_provider: None,
+                    viettel_ai_client: None,
+                    viettel_ai_base_url: String::new(),
+                    viettel_ai_timeout_secs: DEFAULT_TIMEOUT_SECS,
+                    viettel_ai_enabled_models: Vec::new(),
                 })),
                 auth_store: Arc::new(MemoryAuthStore::new()),
                 stats: Arc::new(ProxyStats::new()),
@@ -765,6 +775,11 @@ impl ProxyState {
         self.active_provider().await.ollama_local_client
     }
 
+    /// Returns the currently active [`ViettelAiProvider`] (reading keys live from `AuthStore`).
+    pub async fn viettel_ai_provider(&self) -> Option<Arc<ViettelAiProvider>> {
+        self.active_provider().await.viettel_ai_client
+    }
+
     pub(crate) fn role(&self) -> Option<&str> {
         self.inner.role.as_deref()
     }
@@ -983,6 +998,32 @@ pub(crate) fn build_active_provider(
             Arc::clone(wake_detector),
         )?)),
     };
+    let viettel_ai_cfg = &config.providers.viettel_ai;
+    let (viettel_ai_client, viettel_ai_provider): (
+        Option<Arc<ViettelAiProvider>>,
+        Option<Arc<dyn ProviderAdapter>>,
+    ) = match (previous_active, auth_store) {
+        (_, None) => (None, None),
+        (Some(prev), Some(_))
+            if prev.viettel_ai_base_url == viettel_ai_cfg.base_url
+                && prev.viettel_ai_timeout_secs == viettel_ai_cfg.timeout_secs
+                && prev.viettel_ai_client.is_some() =>
+        {
+            let client = prev.viettel_ai_client.clone();
+            let adapter = prev.viettel_ai_provider.clone();
+            (client, adapter)
+        }
+        (_, Some(store)) => {
+            let client = Arc::new(ViettelAiProvider::from_config_and_auth_store(
+                viettel_ai_cfg,
+                Arc::clone(store),
+                Arc::clone(wake_detector),
+            )?);
+            let adapter: Arc<dyn ProviderAdapter> =
+                Arc::clone(&client) as Arc<dyn ProviderAdapter>;
+            (Some(client), Some(adapter))
+        }
+    };
     let cloudcode = match previous_active {
         Some(prev)
             if prev.cloudcode_upstream == config.cloudcode.upstream
@@ -1035,6 +1076,11 @@ pub(crate) fn build_active_provider(
         opencode_go_base_url: opencode_go_cfg.base_url.clone(),
         opencode_go_timeout_secs: opencode_go_cfg.timeout_secs,
         opencode_go_enabled_models: opencode_go_cfg.enabled_models.clone(),
+        viettel_ai_provider,
+        viettel_ai_client,
+        viettel_ai_base_url: viettel_ai_cfg.base_url.clone(),
+        viettel_ai_timeout_secs: viettel_ai_cfg.timeout_secs,
+        viettel_ai_enabled_models: viettel_ai_cfg.enabled_models.clone(),
     })
 }
 

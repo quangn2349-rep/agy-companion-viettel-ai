@@ -26,24 +26,29 @@ use paths::{
 };
 use raw::RawConfig;
 
-use crate::auth::{CodexCredentials, GeminiCredentials, OllamaCredentials, OpenRouterCredentials};
+use crate::auth::{
+    CodexCredentials, GeminiCredentials, OllamaCredentials, OpenRouterCredentials,
+    ViettelAiCredentials,
+};
 use crate::fs_safe::{self, FsError, SymlinkPolicy};
 pub use crate::models::DEFAULT_OLLAMA_LOCAL_BASE_URL;
+pub use crate::models::DEFAULT_VIETTEL_AI_BASE_URL;
 use crate::models::{
     DEFAULT_CODEX_MODEL, DEFAULT_GEMINI_MODEL, DEFAULT_OLLAMA_MODEL,
-    MAX_OLLAMA_LOCAL_ENABLED_MODELS, default_enabled_codex_models, default_enabled_gemini_models,
-    default_enabled_ollama_models, default_enabled_openrouter_models,
-    normalize_codex_config_model_id, normalize_enabled_codex_models,
-    normalize_enabled_gemini_models, normalize_enabled_ollama_local_models,
-    normalize_enabled_ollama_models, normalize_enabled_openrouter_models,
+    MAX_OLLAMA_LOCAL_ENABLED_MODELS, MAX_VIETTEL_AI_ENABLED_MODELS,
+    default_enabled_codex_models, default_enabled_gemini_models, default_enabled_ollama_models,
+    default_enabled_openrouter_models, normalize_codex_config_model_id,
+    normalize_enabled_codex_models, normalize_enabled_gemini_models,
+    normalize_enabled_ollama_local_models, normalize_enabled_ollama_models,
+    normalize_enabled_openrouter_models, normalize_enabled_viettel_ai_models,
     normalize_ollama_config_model_id, validate_codex_model, validate_gemini_model,
     validate_ollama_local_model_id, validate_ollama_local_num_ctx, validate_ollama_model,
-    validate_openrouter_config_model_id,
+    validate_openrouter_config_model_id, validate_viettel_ai_model_id,
 };
 use crate::redaction::{
     RedactedCodexConfig, RedactedConfig, RedactedGeminiConfig, RedactedOllamaConfig,
     RedactedOllamaLocalConfig, RedactedOpenCodeGoConfig, RedactedOpenRouterConfig,
-    RedactedProvidersConfig, api_key_hint,
+    RedactedProvidersConfig, RedactedViettelAiConfig, api_key_hint,
 };
 use crate::validation::{validate_trimmed_ascii_field, validate_upstream_url};
 
@@ -427,6 +432,33 @@ impl OpenCodeGoConfig {
     }
 }
 
+/// Viettel AI Model Hub (`https://viettelai.vn/model-as-a-service/v1`). `enabled_models` holds
+/// upstream model IDs discovered live via `GET /models`; Antigravity sees them as `vt--<slug>`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ViettelAiConfig {
+    pub base_url: String,
+    #[serde(default)]
+    pub enabled_models: Vec<String>,
+    pub timeout_secs: u64,
+}
+
+impl Default for ViettelAiConfig {
+    fn default() -> Self {
+        Self {
+            base_url: DEFAULT_VIETTEL_AI_BASE_URL.to_string(),
+            enabled_models: Vec::new(),
+            timeout_secs: DEFAULT_TIMEOUT_SECS,
+        }
+    }
+}
+
+impl ViettelAiConfig {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ProvidersConfig {
@@ -439,6 +471,8 @@ pub struct ProvidersConfig {
     pub openrouter: OpenRouterConfig,
     #[serde(default, skip_serializing_if = "OpenCodeGoConfig::is_default")]
     pub opencode_go: OpenCodeGoConfig,
+    #[serde(default, skip_serializing_if = "ViettelAiConfig::is_default")]
+    pub viettel_ai: ViettelAiConfig,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -532,6 +566,13 @@ pub struct OpenRouterConfigPatch {
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ViettelAiConfigPatch {
+    pub base_url: Option<String>,
+    pub enabled_models: Option<Vec<String>>,
+    pub timeout_secs: Option<u64>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProvidersConfigPatch {
     pub gemini: Option<GeminiConfigPatch>,
     pub codex: Option<CodexConfigPatch>,
@@ -539,6 +580,7 @@ pub struct ProvidersConfigPatch {
     pub ollama_local: Option<OllamaLocalConfigPatch>,
     pub openrouter: Option<OpenRouterConfigPatch>,
     pub opencode_go: Option<OpenCodeGoConfigPatch>,
+    pub viettel_ai: Option<ViettelAiConfigPatch>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -571,6 +613,7 @@ impl Config {
             || self.providers.ollama_local.timeout_secs == 0
             || self.providers.openrouter.timeout_secs == 0
             || self.providers.opencode_go.timeout_secs == 0
+            || self.providers.viettel_ai.timeout_secs == 0
         {
             return Err(CoreError::InvalidTimeout);
         }
@@ -625,6 +668,18 @@ impl Config {
         }
         validate_upstream_url(&self.providers.opencode_go.base_url)?;
 
+        if self.providers.viettel_ai.enabled_models.len() > MAX_VIETTEL_AI_ENABLED_MODELS {
+            return Err(CoreError::InvalidModel {
+                reason: format!(
+                    "viettel_ai enabled_models exceeds maximum of {MAX_VIETTEL_AI_ENABLED_MODELS} models"
+                ),
+            });
+        }
+        for model in &self.providers.viettel_ai.enabled_models {
+            validate_viettel_ai_model_id(model)?;
+        }
+        validate_upstream_url(&self.providers.viettel_ai.base_url)?;
+
         if let CloudCodeUpstream::Fixed(ref url) = self.cloudcode.upstream {
             validate_upstream_url(url)?;
         }
@@ -664,9 +719,27 @@ impl Config {
         ollama_creds: Option<&OllamaCredentials>,
         openrouter_creds: Option<&OpenRouterCredentials>,
     ) -> RedactedConfig {
+        self.redacted_with_all_auth_and_viettel(
+            gemini_creds,
+            codex_creds,
+            ollama_creds,
+            openrouter_creds,
+            None,
+        )
+    }
+
+    pub fn redacted_with_all_auth_and_viettel(
+        &self,
+        gemini_creds: Option<&GeminiCredentials>,
+        codex_creds: Option<&CodexCredentials>,
+        ollama_creds: Option<&OllamaCredentials>,
+        openrouter_creds: Option<&OpenRouterCredentials>,
+        viettel_ai_creds: Option<&ViettelAiCredentials>,
+    ) -> RedactedConfig {
         let hint = gemini_creds.map(|creds| creds.api_key.hint());
         let ollama_hint = ollama_creds.and_then(OllamaCredentials::api_key_hint);
         let openrouter_hint = openrouter_creds.and_then(OpenRouterCredentials::api_key_hint);
+        let viettel_ai_hint = viettel_ai_creds.and_then(ViettelAiCredentials::api_key_hint);
         let (codex_authenticated, codex_account_hint, codex_plan_type, codex_expires_at_ms) =
             match codex_creds {
                 Some(creds) => (
@@ -728,6 +801,13 @@ impl Config {
                     enabled_models: self.providers.opencode_go.enabled_models.clone(),
                     timeout_secs: self.providers.opencode_go.timeout_secs,
                 },
+                viettel_ai: RedactedViettelAiConfig {
+                    base_url: self.providers.viettel_ai.base_url.clone(),
+                    api_key_configured: viettel_ai_hint.is_some(),
+                    api_key_hint: viettel_ai_hint,
+                    enabled_models: self.providers.viettel_ai.enabled_models.clone(),
+                    timeout_secs: self.providers.viettel_ai.timeout_secs,
+                },
             },
             launcher_auto_start: self.launcher_auto_start,
             check_for_updates: self.check_for_updates,
@@ -778,6 +858,9 @@ impl Config {
         let mut opencode_go = raw_cfg.providers.opencode_go;
         opencode_go.enabled_models =
             crate::opencode_go::normalize_enabled_opencode_go_models(opencode_go.enabled_models)?;
+        let mut viettel_ai = raw_cfg.providers.viettel_ai;
+        viettel_ai.enabled_models =
+            normalize_enabled_viettel_ai_models(viettel_ai.enabled_models)?;
 
         let migrated = raw_codex_default != codex_default_model
             || raw_codex_enabled != codex_enabled_models
@@ -822,6 +905,7 @@ impl Config {
                     zdr_only: raw_cfg.providers.openrouter.zdr_only,
                 },
                 opencode_go,
+                viettel_ai,
             },
             usage_dir: raw_cfg.usage_dir,
             launcher_auto_start: raw_cfg.launcher_auto_start,
@@ -1047,6 +1131,31 @@ impl Config {
                 }
                 if let Some(zdr_only) = openrouter.zdr_only {
                     next.providers.openrouter.zdr_only = zdr_only;
+                }
+            }
+            if let Some(viettel_ai) = providers.viettel_ai {
+                if let Some(raw_models) = viettel_ai.enabled_models {
+                    let mut trimmed_models = Vec::with_capacity(raw_models.len());
+                    for raw_model in raw_models {
+                        trimmed_models.push(validate_trimmed_ascii_field(
+                            &raw_model,
+                            "viettel_ai.enabled_models",
+                        )?);
+                    }
+                    next.providers.viettel_ai.enabled_models =
+                        normalize_enabled_viettel_ai_models(trimmed_models)?;
+                }
+                if let Some(raw_base_url) = viettel_ai.base_url {
+                    let trimmed =
+                        validate_trimmed_ascii_field(&raw_base_url, "viettel_ai.base_url")?;
+                    validate_upstream_url(&trimmed)?;
+                    next.providers.viettel_ai.base_url = trimmed;
+                }
+                if let Some(secs) = viettel_ai.timeout_secs {
+                    if secs == 0 {
+                        return Err(CoreError::InvalidTimeout);
+                    }
+                    next.providers.viettel_ai.timeout_secs = secs;
                 }
             }
         }

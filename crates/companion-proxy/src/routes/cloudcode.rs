@@ -92,6 +92,7 @@ struct PickerInputs {
     ollama_local: Vec<String>,
     openrouter: Vec<String>,
     opencode_go: Vec<String>,
+    viettel_ai: Vec<String>,
 }
 
 impl PickerInputs {
@@ -119,6 +120,11 @@ impl PickerInputs {
             }
             _ => Vec::new(),
         };
+        let viettel_ai_ready = !active.viettel_ai_enabled_models.is_empty()
+            && active
+                .viettel_ai_client
+                .as_ref()
+                .is_some_and(|c| c.is_authenticated());
         let pick = |ready: bool, models: &[String]| {
             if ready { models.to_vec() } else { Vec::new() }
         };
@@ -129,6 +135,7 @@ impl PickerInputs {
             ollama_local: pick(ollama_local_ready, &active.ollama_local_enabled_models),
             openrouter: pick(openrouter_ready, &active.openrouter_enabled_models),
             opencode_go,
+            viettel_ai: pick(viettel_ai_ready, &active.viettel_ai_enabled_models),
         }
     }
 
@@ -139,6 +146,7 @@ impl PickerInputs {
             && self.ollama_local.is_empty()
             && self.openrouter.is_empty()
             && self.opencode_go.is_empty()
+            && self.viettel_ai.is_empty()
     }
 
     fn merge_into(
@@ -154,7 +162,7 @@ impl PickerInputs {
             companion_core::LocalOllamaModelInfo,
         >,
     ) -> Result<Vec<u8>, serde_json::Error> {
-        merge_available_models_with_ollama_local(
+        let merged = merge_available_models_with_ollama_local(
             upstream_body,
             &self.gemini,
             &active.default_model,
@@ -168,7 +176,13 @@ impl PickerInputs {
             &self.ollama_local,
             ollama_local_metadata,
             active.ollama_local_num_ctx,
-        )
+        )?;
+        if self.viettel_ai.is_empty() {
+            Ok(merged)
+        } else {
+            let empty_meta = std::collections::HashMap::new();
+            crate::cloudcode::inject_viettel_ai_models(&merged, &self.viettel_ai, &empty_meta)
+        }
     }
 }
 

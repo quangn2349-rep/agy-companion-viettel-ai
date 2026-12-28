@@ -22,7 +22,7 @@ pub mod usage;
 pub mod validation;
 pub mod wake;
 
-pub use auth::OpenCodeGoCredentials;
+pub use auth::{OpenCodeGoCredentials, VIETTEL_AI_AUTH_FILENAME, ViettelAiCredentials};
 pub use auth::{
     AUTH_DIR_NAME, AUTH_SCHEMA_VERSION, AuthStore, CODEX_AUTH_FILENAME,
     CODEX_REFRESH_LOCK_FILENAME, CodexAuthMode, CodexCredentials, CodexRefreshLock, FileAuthStore,
@@ -47,7 +47,7 @@ pub use config::{
     ProvidersConfigPatch, ProxyConfig, ProxyConfigPatch, default_config_path, default_data_dir,
     default_plugins_dir, default_usage_dir,
 };
-pub use config::{OpenCodeGoConfig, OpenCodeGoConfigPatch};
+pub use config::{OpenCodeGoConfig, OpenCodeGoConfigPatch, ViettelAiConfig, ViettelAiConfigPatch};
 pub use fs_safe::{
     AtomicWriteOptions, BoundedReadResult, DirChainStatus, FileStamp, FsError, OpenRegularMode,
     ParentDirPolicy, PathLeafKind, RejectedReason, SymlinkPolicy, TargetFilePolicy, TempPathGuard,
@@ -101,6 +101,12 @@ pub use models::{
     validate_codex_model_syntax, validate_gemini_model, validate_ollama_local_model_id,
     validate_ollama_local_num_ctx, validate_ollama_model, validate_ollama_model_syntax,
     validate_openrouter_config_model_id, validate_openrouter_model_id,
+    DEFAULT_VIETTEL_AI_BASE_URL, FALLBACK_VIETTEL_AI_CONTEXT_WINDOW,
+    FALLBACK_VIETTEL_AI_MAX_OUTPUT_TOKENS, MAX_VIETTEL_AI_ENABLED_MODELS, MAX_VIETTEL_AI_MODEL_LEN,
+    VIETTEL_AI_BACKEND_LABEL, VIETTEL_AI_PROXY_SLUG_PREFIX, ViettelAiModelInfo,
+    is_viettel_ai_proxy_slug, normalize_enabled_viettel_ai_models, parse_viettel_ai_proxy_slug,
+    validate_viettel_ai_model_id, viettel_ai_display_name, viettel_ai_family_hint,
+    viettel_ai_to_proxy_slug,
 };
 #[cfg(feature = "sqlite")]
 pub use ollama_quota::OllamaQuotaStore;
@@ -131,7 +137,7 @@ pub use protocol::{
     MAX_SESSION_MODELS, ModelSessionStats, PROTOCOL_VERSION, ProxyHealthSummary,
     RecentCallSnapshot, StatsSnapshot, SubagentModelStats, UsageStatsSnapshot,
 };
-pub use redaction::RedactedOpenCodeGoConfig;
+pub use redaction::{RedactedOpenCodeGoConfig, RedactedViettelAiConfig};
 pub use redaction::{
     RedactedCodexConfig, RedactedConfig, RedactedGeminiConfig, RedactedOllamaConfig,
     RedactedOllamaLocalConfig, RedactedOpenRouterConfig, RedactedProvidersConfig, api_key_hint,

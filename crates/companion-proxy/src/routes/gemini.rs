@@ -91,7 +91,7 @@ pub(super) async fn proxy_gemini_handler(
             | RoutingSlugError::EmptyUpstreamModel
             | RoutingSlugError::InvalidUpstreamModel(_),
         ) => {
-            let msg = "unsupported model: only Gemini 3.8+ and Gemini 4+, supported OpenAI Codex, Ollama, Ollama Local, OpenRouter, or OpenCode Go models are supported (unset GOOGLE_GEMINI_BASE_URL to reach Gemini API directly)";
+            let msg = "unsupported model: only Gemini 3.8+ and Gemini 4+, supported OpenAI Codex, Ollama, Ollama Local, OpenRouter, OpenCode Go, or Viettel AI models are supported (unset GOOGLE_GEMINI_BASE_URL to reach Gemini API directly)";
             #[cfg(feature = "dev-debug")]
             if let Some(session) = debug_session {
                 session.emit_early_json_error(StatusCode::BAD_REQUEST, msg, msg);
@@ -243,6 +243,30 @@ pub(super) async fn proxy_gemini_handler(
                 path_and_query.to_string(),
             )
         }
+        ProviderId::ViettelAi => {
+            let Some(viettel_ai) = active.viettel_ai_provider.as_ref() else {
+                #[cfg(feature = "dev-debug")]
+                if let Some(mut session) = debug_session {
+                    session.set_provider(UsageOrigin::ViettelAiProxy.provider());
+                    session.set_model(Some(routed.target.upstream_model.clone()));
+                    session.emit_early_json_error(
+                        StatusCode::UNAUTHORIZED,
+                        companion_providers::VIETTEL_AI_NOT_AUTHENTICATED_MSG,
+                        companion_providers::VIETTEL_AI_NOT_AUTHENTICATED_MSG,
+                    );
+                }
+                return json_error_response(
+                    StatusCode::UNAUTHORIZED,
+                    companion_providers::VIETTEL_AI_NOT_AUTHENTICATED_MSG,
+                );
+            };
+            (
+                Arc::clone(viettel_ai),
+                UsageOrigin::ViettelAiProxy,
+                None,
+                path_and_query.to_string(),
+            )
+        }
     };
     let telemetry_provider = match routed.target.provider {
         ProviderId::Gemini => TelemetryProvider::Gemini,
@@ -251,6 +275,7 @@ pub(super) async fn proxy_gemini_handler(
         ProviderId::OllamaLocal => TelemetryProvider::OllamaLocal,
         ProviderId::OpenRouter => TelemetryProvider::OpenRouter,
         ProviderId::OpenCodeGo => TelemetryProvider::OpenCodeGo,
+        ProviderId::ViettelAi => TelemetryProvider::ViettelAi,
     };
 
     let concrete_upstream = companion_core::resolve_upstream_model(
@@ -261,9 +286,10 @@ pub(super) async fn proxy_gemini_handler(
         ProviderId::Gemini | ProviderId::OpenAiCodex | ProviderId::Ollama => {
             companion_core::canonicalize_model_id(&concrete_upstream)
         }
-        ProviderId::OllamaLocal | ProviderId::OpenRouter | ProviderId::OpenCodeGo => {
-            concrete_upstream.into_owned()
-        }
+        ProviderId::OllamaLocal
+        | ProviderId::OpenRouter
+        | ProviderId::OpenCodeGo
+        | ProviderId::ViettelAi => concrete_upstream.into_owned(),
     };
 
     #[cfg(feature = "dev-debug")]

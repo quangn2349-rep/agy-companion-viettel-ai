@@ -22,6 +22,7 @@ pub(super) enum UsageOrigin {
     OllamaLocalProxy,
     OpenRouterProxy,
     OpenCodeGoProxy,
+    ViettelAiProxy,
     AntigravityBuiltin,
 }
 
@@ -34,6 +35,7 @@ impl UsageOrigin {
             Self::OllamaLocalProxy => "ollama-local",
             Self::OpenRouterProxy => "openrouter",
             Self::OpenCodeGoProxy => "opencode-go",
+            Self::ViettelAiProxy => "viettel-ai",
             Self::AntigravityBuiltin => "antigravity",
         }
     }
@@ -45,7 +47,8 @@ impl UsageOrigin {
             | Self::OllamaProxy
             | Self::OllamaLocalProxy
             | Self::OpenRouterProxy
-            | Self::OpenCodeGoProxy => "proxy",
+            | Self::OpenCodeGoProxy
+            | Self::ViettelAiProxy => "proxy",
             Self::AntigravityBuiltin => "builtin",
         }
     }
@@ -290,6 +293,9 @@ impl Stream for UsageTeeStream {
                             }
                             UsageOrigin::OpenCodeGoProxy => {
                                 UsageEvent::from_opencode_go(&this.model, &usage, latency_ms)
+                            }
+                            UsageOrigin::ViettelAiProxy => {
+                                UsageEvent::from_viettel_ai(&this.model, &usage, latency_ms)
                             }
                             UsageOrigin::AntigravityBuiltin => {
                                 UsageEvent::from_antigravity_builtin(

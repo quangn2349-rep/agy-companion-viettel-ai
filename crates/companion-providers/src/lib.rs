@@ -15,6 +15,7 @@ pub mod probe_client;
 pub mod responses;
 pub mod tool_args;
 pub(crate) mod translate_common;
+pub mod viettel_ai;
 
 use std::borrow::Cow;
 use std::fmt;
@@ -139,6 +140,11 @@ pub use responses::{
     ResponsesStreamTranslation, ResponsesTranslatorConfig, SystemPromptMode, UnaryGeminiAggregator,
     parse_gemini_responses_path, sanitize_responses_error_json,
     translate_gemini_to_responses_request, translate_responses_unary_json,
+};
+pub use viettel_ai::{
+    DEFAULT_VIETTEL_AI_CATALOG_TTL, MAX_VIETTEL_AI_MODELS_BODY_BYTES,
+    VIETTEL_AI_NOT_AUTHENTICATED_MSG, ViettelAiDialect, ViettelAiProvider,
+    filter_viettel_ai_models, parse_viettel_ai_models_response,
 };
 
 /// Boxed `Send` future enabling dyn-compatible (`Arc<dyn ProviderAdapter>`) async traits

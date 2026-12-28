@@ -885,6 +885,7 @@ impl From<ProvidersSettingsPatch> for ProvidersConfigPatch {
             ollama_local: patch.ollama_local.map(Into::into),
             openrouter: patch.openrouter.map(Into::into),
             opencode_go: None,
+            viettel_ai: None,
         }
     }
 }

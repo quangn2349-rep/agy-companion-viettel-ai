@@ -12,7 +12,7 @@ use super::ollama_local::RawOllamaLocalConfig;
 use super::{
     CURRENT_SCHEMA_VERSION, DEFAULT_CLOUDCODE_UPSTREAM_URL, DEFAULT_CODEX_BASE_URL,
     DEFAULT_GEMINI_BASE_URL, DEFAULT_LISTEN_HOST, DEFAULT_LISTEN_PORT, DEFAULT_OLLAMA_BASE_URL,
-    DEFAULT_OPENROUTER_BASE_URL, DEFAULT_TIMEOUT_SECS, OpenCodeGoConfig,
+    DEFAULT_OPENROUTER_BASE_URL, DEFAULT_TIMEOUT_SECS, OpenCodeGoConfig, ViettelAiConfig,
 };
 
 #[derive(Deserialize)]
@@ -134,6 +134,7 @@ pub(super) struct RawProvidersConfig {
     pub(super) ollama_local: RawOllamaLocalConfig,
     pub(super) openrouter: RawOpenRouterConfig,
     pub(super) opencode_go: OpenCodeGoConfig,
+    pub(super) viettel_ai: ViettelAiConfig,
 }
 
 #[derive(Deserialize)]

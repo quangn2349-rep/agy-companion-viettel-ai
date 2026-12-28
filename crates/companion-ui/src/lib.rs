@@ -9,6 +9,7 @@ mod swr_quota;
 mod tools;
 pub mod types;
 mod ui_resource;
+mod viettel_ai;
 
 #[cfg(test)]
 mod tests;
@@ -17,6 +18,10 @@ pub use companion_core::protocol::{
     CloudCodeStatus, HostPlatform, ProxyHealthSummary, StatsSnapshot,
 };
 pub use opencode_go::{OpenCodeGoStatus, OpenCodeGoTestPayload, SaveOpenCodeGoArgs};
+pub use viettel_ai::{
+    GetViettelAiModelsArgs, GetViettelAiModelsResult, SaveViettelAiArgs, ViettelAiStatus,
+    ViettelAiTestPayload,
+};
 pub use server::{CompanionUiServer, DEFAULT_PROBE_TIMEOUT_SECS};
 pub use types::{
     AccountPlan, AccountPlanMode, AccountPlanStatus, AntigravityQuotaBucket, AntigravityQuotaGroup,

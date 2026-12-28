@@ -347,15 +347,16 @@ impl UpdateManager {
 
         let Some((runner_channel, resolved_exe)) = self.resolve_upgrade_plan_for_channel(channel)
         else {
-            return self
-                .record_upgrade_failure(
-                    &target_version,
-                    now_ms,
-                    format!(
-                        "one-click upgrade unavailable: {} not found on PATH",
-                        missing_upgrade_runners_label(channel)
-                    ),
+            let reason = if channel == InstallChannel::Local {
+                "Custom local build (Viettel AI): run .\\scripts\\sync-upstream.ps1 to update without losing Viettel AI".to_string()
+            } else {
+                format!(
+                    "one-click upgrade unavailable: {} not found on PATH",
+                    missing_upgrade_runners_label(channel)
                 )
+            };
+            return self
+                .record_upgrade_failure(&target_version, now_ms, reason)
                 .await;
         };
 

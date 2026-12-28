@@ -8,6 +8,7 @@ use super::{
     MAX_GEMINI_MODEL_LEN, OpenRouterReasoningEffort, is_codex_model, is_ollama_model,
     is_supported_gemini_model, validate_codex_model_syntax, validate_ollama_local_model_id,
     validate_ollama_model_syntax, validate_openrouter_config_model_id,
+    validate_viettel_ai_model_id,
 };
 
 pub const MAX_ROUTING_SLUG_LEN: usize = 256;
@@ -20,6 +21,7 @@ pub enum ProviderId {
     OllamaLocal,
     OpenRouter,
     OpenCodeGo,
+    ViettelAi,
 }
 
 impl ProviderId {
@@ -31,6 +33,7 @@ impl ProviderId {
             Self::OllamaLocal => "olocal",
             Self::OpenRouter => "or",
             Self::OpenCodeGo => "ocgo",
+            Self::ViettelAi => "vt",
         }
     }
 
@@ -42,6 +45,7 @@ impl ProviderId {
             "olocal" => Some(Self::OllamaLocal),
             "or" => Some(Self::OpenRouter),
             "ocgo" => Some(Self::OpenCodeGo),
+            "vt" => Some(Self::ViettelAi),
             _ => None,
         }
     }
@@ -54,6 +58,7 @@ impl ProviderId {
             Self::OllamaLocal => "ollama-local",
             Self::OpenRouter => "openrouter",
             Self::OpenCodeGo => "opencode-go",
+            Self::ViettelAi => "viettel-ai",
         }
     }
 
@@ -65,6 +70,7 @@ impl ProviderId {
             "ollama-local" => Some(Self::OllamaLocal),
             "openrouter" => Some(Self::OpenRouter),
             "opencode-go" => Some(Self::OpenCodeGo),
+            "viettel-ai" => Some(Self::ViettelAi),
             _ => None,
         }
     }
@@ -252,6 +258,8 @@ fn validate_routing_upstream(provider: ProviderId, upstream: &str) -> Result<(),
         ProviderId::OpenRouter => validate_openrouter_config_model_id(upstream)
             .map_err(|e| RoutingSlugError::InvalidUpstreamModel(e.to_string())),
         ProviderId::OpenCodeGo => validate_opencode_go_model(upstream)
+            .map_err(|e| RoutingSlugError::InvalidUpstreamModel(e.to_string())),
+        ProviderId::ViettelAi => validate_viettel_ai_model_id(upstream)
             .map_err(|e| RoutingSlugError::InvalidUpstreamModel(e.to_string())),
         ProviderId::OpenAiCodex => {
             if upstream.contains('/') {

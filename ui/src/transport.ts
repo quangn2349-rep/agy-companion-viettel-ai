@@ -32,7 +32,11 @@ export type AllowedSidecarTool =
   | "cancel_reopen_with_companion"
   | "get_opencode_go"
   | "save_opencode_go"
-  | "test_opencode_go";
+  | "test_opencode_go"
+  | "get_viettel_ai"
+  | "save_viettel_ai"
+  | "test_viettel_ai"
+  | "get_viettel_ai_models";
 
 export interface SidecarToolArgsMap {
   get_settings: { wake?: boolean; online?: boolean };
@@ -60,6 +64,10 @@ export interface SidecarToolArgsMap {
   get_opencode_go: Record<string, never>;
   save_opencode_go: { api_key?: ApiKeyPatch; enabled_models?: string[] };
   test_opencode_go: Record<string, never>;
+  get_viettel_ai: Record<string, never>;
+  save_viettel_ai: { api_key?: ApiKeyPatch; base_url?: string; enabled_models?: string[] };
+  test_viettel_ai: Record<string, never>;
+  get_viettel_ai_models: { query?: string; refresh?: boolean };
 }
 
 const ALLOWED_SIDECAR_TOOLS: ReadonlySet<string> = new Set<string>([
@@ -83,6 +91,10 @@ const ALLOWED_SIDECAR_TOOLS: ReadonlySet<string> = new Set<string>([
   "get_opencode_go",
   "save_opencode_go",
   "test_opencode_go",
+  "get_viettel_ai",
+  "save_viettel_ai",
+  "test_viettel_ai",
+  "get_viettel_ai_models",
   ...DEV_DEBUG_TOOLS,
 ]);
 

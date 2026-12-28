@@ -18,6 +18,11 @@ import {
   type OpenCodeGoCardController,
   type OpenCodeGoCardDeps,
 } from "./opencode_go.ts";
+import {
+  createViettelAiCard,
+  type ViettelAiCardController,
+  type ViettelAiCardDeps,
+} from "./viettel_ai.ts";
 import { createOpenRouterSettingsCard } from "./openrouter_settings.ts";
 import type { ProviderActionSet } from "./provider_actions.ts";
 import {
@@ -34,6 +39,7 @@ export interface SettingsViewDeps {
   advanced: SettingsViewActions;
   providers: ProviderActionSet;
   openCodeGo: OpenCodeGoCardDeps;
+  viettelAi: ViettelAiCardDeps;
   tooltip: TooltipController;
 }
 
@@ -41,6 +47,7 @@ export interface SettingsViewController {
   root: HTMLElement;
   providerStack: HTMLElement;
   openCodeGo: OpenCodeGoCardController;
+  viettelAi: ViettelAiCardController;
   update: (state: AppState) => void;
   clearKeyInputDom: () => void;
   focusKeyInput: () => void;
@@ -57,7 +64,7 @@ const OLLAMA_KEY_PORTAL_URL = "https://ollama.com/settings/keys";
 const OLLAMA_KEY_PORTAL_DISPLAY = "ollama.com/settings/keys";
 
 export function createSettingsView(deps: SettingsViewDeps): SettingsViewController {
-  const { advanced, providers, openCodeGo, tooltip } = deps;
+  const { advanced, providers, openCodeGo, viettelAi, tooltip } = deps;
   const root = el("div", "settings-panel");
 
   // Section A: Model providers
@@ -151,6 +158,10 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
   const ollamaLocalCard = createOllamaLocalSettingsCard(providers.ollamaLocal, tooltip);
   providerStack.append(ollamaLocalCard.root);
 
+  // Provider 7: Viettel AI
+  const viettelAiCard = createViettelAiCard(viettelAi);
+  providerStack.append(viettelAiCard.root);
+
   root.append(providerStack);
 
   // Section B: Collapsed Advanced Disclosure
@@ -232,6 +243,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
 
     openRouterCard.update(state, writeBusy);
     openCodeGoCard.update(isWriteInFlight(state, true));
+    viettelAiCard.update(writeBusy);
     ollamaLocalCard.update(state, writeBusy);
     advSection.update(state, writeBusy);
   };
@@ -240,6 +252,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
     root,
     providerStack,
     openCodeGo: openCodeGoCard,
+    viettelAi: viettelAiCard,
     update,
     clearKeyInputDom: () => geminiKeySection.clearKeyInputDom(),
     focusKeyInput: () => geminiKeySection.focusKeyInput(),
@@ -257,6 +270,7 @@ export function createSettingsView(deps: SettingsViewDeps): SettingsViewControll
       ollamaLimitsView.destroy();
       openRouterCard.destroy();
       openCodeGoCard.destroy();
+      viettelAiCard.destroy();
       ollamaLocalCard.destroy();
     },
   };

@@ -13,6 +13,7 @@ mod ollama_local_meta;
 mod openrouter_meta;
 mod routing;
 mod slots;
+mod viettel_ai_meta;
 
 #[cfg(test)]
 mod tests;
@@ -27,6 +28,7 @@ pub use catalog::{
 pub use client::CloudCodeClient;
 pub(crate) use routing::is_uncompressed_content_encoding;
 pub use routing::{is_cloudcode_path, validate_cloudcode_path};
+pub use viettel_ai_meta::inject_viettel_ai_models;
 
 pub const MAX_CLOUDCODE_CATALOG_BYTES: usize = 16 * 1024 * 1024;
 

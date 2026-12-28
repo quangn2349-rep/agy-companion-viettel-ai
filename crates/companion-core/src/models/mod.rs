@@ -13,6 +13,7 @@ use crate::config::CoreError;
 mod ollama_local;
 mod openrouter;
 mod routing;
+mod viettel_ai;
 
 pub use ollama_local::{
     DEFAULT_OLLAMA_LOCAL_BASE_URL, LocalOllamaModelInfo, MAX_OLLAMA_LOCAL_ENABLED_MODELS,
@@ -20,6 +21,14 @@ pub use ollama_local::{
     OLLAMA_LOCAL_BACKEND_LABEL, normalize_enabled_ollama_local_models, ollama_local_display_name,
     ollama_local_picker_display_name, validate_ollama_local_model_id,
     validate_ollama_local_num_ctx,
+};
+pub use viettel_ai::{
+    DEFAULT_VIETTEL_AI_BASE_URL, FALLBACK_VIETTEL_AI_CONTEXT_WINDOW,
+    FALLBACK_VIETTEL_AI_MAX_OUTPUT_TOKENS, MAX_VIETTEL_AI_ENABLED_MODELS, MAX_VIETTEL_AI_MODEL_LEN,
+    VIETTEL_AI_BACKEND_LABEL, VIETTEL_AI_PROXY_SLUG_PREFIX, ViettelAiModelInfo,
+    is_viettel_ai_proxy_slug, normalize_enabled_viettel_ai_models, parse_viettel_ai_proxy_slug,
+    validate_viettel_ai_model_id, viettel_ai_display_name, viettel_ai_family_hint,
+    viettel_ai_to_proxy_slug,
 };
 
 pub use openrouter::{
@@ -856,7 +865,8 @@ pub fn resolve_upstream_model<'a>(provider: ProviderId, model_id: &'a str) -> Co
         ProviderId::Gemini
         | ProviderId::OpenAiCodex
         | ProviderId::OllamaLocal
-        | ProviderId::OpenCodeGo => Cow::Borrowed(model_id),
+        | ProviderId::OpenCodeGo
+        | ProviderId::ViettelAi => Cow::Borrowed(model_id),
     }
 }
 
@@ -1362,7 +1372,8 @@ fn canonicalize_model_id_step(raw: &str) -> Option<String> {
                 | ProviderId::Ollama
                 | ProviderId::OllamaLocal
                 | ProviderId::OpenRouter
-                | ProviderId::OpenCodeGo => Some(truncate_model_id(&routed.target.upstream_model)),
+                | ProviderId::OpenCodeGo
+                | ProviderId::ViettelAi => Some(truncate_model_id(&routed.target.upstream_model)),
             };
         }
         return Some(truncate_model_id(&cleaned));

@@ -11,10 +11,11 @@ pub enum TelemetryProvider {
     OllamaLocal,
     OpenRouter,
     OpenCodeGo,
+    ViettelAi,
 }
 
 impl TelemetryProvider {
-    pub const COUNT: usize = 7;
+    pub const COUNT: usize = 8;
 
     pub const ALL: [Self; Self::COUNT] = [
         Self::Antigravity,
@@ -24,6 +25,7 @@ impl TelemetryProvider {
         Self::OllamaLocal,
         Self::OpenRouter,
         Self::OpenCodeGo,
+        Self::ViettelAi,
     ];
 
     pub const fn index(self) -> usize {
@@ -35,6 +37,7 @@ impl TelemetryProvider {
             Self::OllamaLocal => 4,
             Self::OpenRouter => 5,
             Self::OpenCodeGo => 6,
+            Self::ViettelAi => 7,
         }
     }
 
@@ -47,6 +50,7 @@ impl TelemetryProvider {
             Self::OllamaLocal => "ollama-local",
             Self::OpenRouter => "openrouter",
             Self::OpenCodeGo => "opencode-go",
+            Self::ViettelAi => "viettel-ai",
         }
     }
 
@@ -59,6 +63,7 @@ impl TelemetryProvider {
             "ollama-local" => Some(Self::OllamaLocal),
             "openrouter" => Some(Self::OpenRouter),
             "opencode-go" => Some(Self::OpenCodeGo),
+            "viettel-ai" => Some(Self::ViettelAi),
             _ => None,
         }
     }

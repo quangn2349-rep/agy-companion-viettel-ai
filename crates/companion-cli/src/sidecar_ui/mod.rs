@@ -665,6 +665,107 @@ async fn test_opencode_go_handler(
     }
 }
 
+async fn get_viettel_ai_handler(
+    State(state): State<SidecarUiState>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    if let Some(resp) = reject_invalid_api_request(&state, &headers) {
+        return resp;
+    }
+    if !body.is_empty()
+        && let Err(err) = serde_json::from_slice::<EmptyHttpArgs>(&body)
+    {
+        return api_error(StatusCode::BAD_REQUEST, format!("invalid request: {err}"));
+    }
+    match state.ui.get_viettel_ai_status().await {
+        Ok(payload) => api_ok(&payload),
+        Err(msg) => api_error(StatusCode::BAD_REQUEST, msg),
+    }
+}
+
+async fn save_viettel_ai_handler(
+    State(state): State<SidecarUiState>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    if let Some(resp) = reject_invalid_api_request(&state, &headers) {
+        return resp;
+    }
+    let args: companion_ui::SaveViettelAiArgs = match serde_json::from_slice(&body) {
+        Ok(parsed) => parsed,
+        Err(err) => return api_error(StatusCode::BAD_REQUEST, format!("invalid request: {err}")),
+    };
+    let catalog_mutated =
+        args.api_key.is_some() || args.base_url.is_some() || args.enabled_models.is_some();
+    match state.ui.save_viettel_ai(args).await {
+        Ok(mut payload) => {
+            if catalog_mutated
+                && supports_ls_catalog_refresh(effective_ls_refresh_platform(
+                    &state,
+                    HostPlatform::current(),
+                ))
+                && state.ls_collector.is_some()
+            {
+                let (platform, proxy_reachable, hybrid_active) =
+                    state.ui.ls_refresh_readiness().await;
+                payload.ls_catalog_refreshed = force_refresh_ls_catalog_if_ready(
+                    &state,
+                    platform,
+                    proxy_reachable,
+                    hybrid_active,
+                )
+                .await;
+            }
+            api_ok(&payload)
+        }
+        Err(msg) => api_error(StatusCode::BAD_REQUEST, msg),
+    }
+}
+
+async fn test_viettel_ai_handler(
+    State(state): State<SidecarUiState>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    if let Some(resp) = reject_invalid_api_request(&state, &headers) {
+        return resp;
+    }
+    if !body.is_empty()
+        && let Err(err) = serde_json::from_slice::<EmptyHttpArgs>(&body)
+    {
+        return api_error(StatusCode::BAD_REQUEST, format!("invalid request: {err}"));
+    }
+    match state.ui.test_viettel_ai().await {
+        Ok(payload) => api_ok(&payload),
+        Err(msg) => api_error(StatusCode::BAD_REQUEST, msg),
+    }
+}
+
+async fn get_viettel_ai_models_handler(
+    State(state): State<SidecarUiState>,
+    headers: HeaderMap,
+    body: axum::body::Bytes,
+) -> Response {
+    if let Some(resp) = reject_invalid_api_request(&state, &headers) {
+        return resp;
+    }
+    let args: companion_ui::GetViettelAiModelsArgs = if body.is_empty() {
+        companion_ui::GetViettelAiModelsArgs::default()
+    } else {
+        match serde_json::from_slice(&body) {
+            Ok(parsed) => parsed,
+            Err(err) => {
+                return api_error(StatusCode::BAD_REQUEST, format!("invalid request: {err}"));
+            }
+        }
+    };
+    match state.ui.get_viettel_ai_models(args).await {
+        Ok(payload) => api_ok(&payload),
+        Err(msg) => api_error(StatusCode::BAD_REQUEST, msg),
+    }
+}
+
 async fn start_codex_login_handler(
     State(state): State<SidecarUiState>,
     headers: HeaderMap,
@@ -1075,6 +1176,13 @@ fn build_sidecar_ui_router_inner(
         .route("/_api/get_opencode_go", post(get_opencode_go_handler))
         .route("/_api/save_opencode_go", post(save_opencode_go_handler))
         .route("/_api/test_opencode_go", post(test_opencode_go_handler))
+        .route("/_api/get_viettel_ai", post(get_viettel_ai_handler))
+        .route("/_api/save_viettel_ai", post(save_viettel_ai_handler))
+        .route("/_api/test_viettel_ai", post(test_viettel_ai_handler))
+        .route(
+            "/_api/get_viettel_ai_models",
+            post(get_viettel_ai_models_handler),
+        )
         .route("/_api/start_codex_login", post(start_codex_login_handler))
         .route("/_api/cancel_codex_login", post(cancel_codex_login_handler))
         .route(

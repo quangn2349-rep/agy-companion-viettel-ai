@@ -6,8 +6,8 @@ use crate::config::{
 };
 use crate::models::{
     DEFAULT_CODEX_MODEL, DEFAULT_OLLAMA_LOCAL_BASE_URL, DEFAULT_OLLAMA_MODEL,
-    default_enabled_codex_models, default_enabled_gemini_models, default_enabled_ollama_models,
-    default_enabled_openrouter_models,
+    DEFAULT_VIETTEL_AI_BASE_URL, default_enabled_codex_models, default_enabled_gemini_models,
+    default_enabled_ollama_models, default_enabled_openrouter_models,
 };
 use crate::validation::is_placeholder_api_key;
 
@@ -159,6 +159,35 @@ impl RedactedOllamaLocalConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RedactedViettelAiConfig {
+    pub base_url: String,
+    pub api_key_configured: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_key_hint: Option<String>,
+    #[serde(default)]
+    pub enabled_models: Vec<String>,
+    pub timeout_secs: u64,
+}
+
+impl Default for RedactedViettelAiConfig {
+    fn default() -> Self {
+        Self {
+            base_url: DEFAULT_VIETTEL_AI_BASE_URL.to_string(),
+            api_key_configured: false,
+            api_key_hint: None,
+            enabled_models: Vec::new(),
+            timeout_secs: DEFAULT_TIMEOUT_SECS,
+        }
+    }
+}
+
+impl RedactedViettelAiConfig {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RedactedProvidersConfig {
     pub gemini: RedactedGeminiConfig,
     #[serde(default)]
@@ -171,6 +200,8 @@ pub struct RedactedProvidersConfig {
     pub openrouter: RedactedOpenRouterConfig,
     #[serde(default)]
     pub opencode_go: RedactedOpenCodeGoConfig,
+    #[serde(default, skip_serializing_if = "RedactedViettelAiConfig::is_default")]
+    pub viettel_ai: RedactedViettelAiConfig,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

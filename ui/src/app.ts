@@ -308,6 +308,24 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
         }
       },
     },
+    viettelAi: {
+      callTool: (name, args, parser) => callTool(name, args, parser),
+      onOpenExternalUrl: (url, displayUrl) => {
+        void providerActions.openExternalUrl(url, displayUrl);
+      },
+      tooltip,
+      canCall: () => state.connected && !state.standalone && state.sidecarStatus !== "session_expired",
+      onCatalogMutated: (lsCacheWarmed) => {
+        if (lifecycle.isDestroyed()) return;
+        state.catalogRefreshReminder = {
+          baselineCatalogRefreshAtMs: state.snapshot?.last_catalog_refresh_at_ms ?? null,
+          changedAtMs: Date.now(),
+          lsCacheWarmed,
+        };
+        renderBanner();
+      },
+      isExternalWriteBusy: () => isWriteInFlight(state),
+    },
     tooltip,
   });
   function updateSettingsViews(): void {
@@ -501,6 +519,9 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
     ) {
       void settingsView.openCodeGo.refreshUsage();
     }
+    if (tab === "settings" && state.connected && !state.standalone) {
+      void settingsView.viettelAi.refresh();
+    }
     if (tab === "usage" && state.connected && !state.standalone) {
       const silent =
         state.usageSummary !== null && state.usageSummary.range === state.usageRange;
@@ -602,6 +623,9 @@ export function mountApp(options?: MountAppOptions): MountedApp | null {
     }
     if (prevSnap === null && state.connected && !state.standalone) {
       void settingsView.openCodeGo.refresh();
+      if (state.activeTab === "settings") {
+        void settingsView.viettelAi.refresh();
+      }
     } else if (
       state.activeTab === "monitor" &&
       state.openCodeGoConfigured === true &&
